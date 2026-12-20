@@ -1,0 +1,25 @@
+global:
+  scrape_interval: 5s
+  scrape_timeout: 3s
+  evaluation_interval: 5s
+  external_labels: {cluster: kind-cloudpilot}
+
+rule_files: [/config/rules.yml]
+alerting:
+  alertmanagers:
+    - static_configs:
+        - targets: ["127.0.0.1:9093"]
+scrape_configs:
+  - job_name: checkout
+    dns_sd_configs:
+      - names: [checkout-pods.cloudpilot.svc.cluster.local]
+        type: A
+        port: 8080
+        refresh_interval: 5s
+  - job_name: alertmanager
+    static_configs:
+      - targets: ["127.0.0.1:9093"]
+  - job_name: drill
+    metrics_path: /probe
+    static_configs:
+      - targets: ["127.0.0.1:9080"]

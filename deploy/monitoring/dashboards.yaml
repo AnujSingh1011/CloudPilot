@@ -1,0 +1,7 @@
+apiVersion: 1
+providers:
+  - name: cloudpilot
+    type: file
+    allowUiUpdates: false
+    options:
+      path: /boards

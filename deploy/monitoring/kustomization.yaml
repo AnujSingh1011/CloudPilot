@@ -1,0 +1,14 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: cloudpilot-monitoring
+resources: [namespace.yaml, stack.yaml]
+configMapGenerator:
+  - name: monitoring
+    files:
+      - prometheus.yml
+      - rules.yml
+      - alertmanager.yml
+      - receiver.py
+      - datasources.yaml
+      - dashboards.yaml
+      - checkout.json

@@ -33,6 +33,7 @@ if [[ -n "$existing" ]]; then
   git -C "$dest" merge --ff-only FETCH_HEAD
 fi
 python3 gitops/render.py "$image@$digest" "$GITHUB_SHA" "$dest/manifests"
+python3 -m gitops.policy "$dest/manifests"
 git -C "$dest" add -- manifests/checkout.yaml manifests/traffic.yaml
 if git -C "$dest" diff --cached --quiet; then
   echo 'Release already recorded'

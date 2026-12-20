@@ -1,0 +1,56 @@
+groups:
+  - name: checkout
+    rules:
+      - record: checkout:targets_up
+        expr: sum(up{job="checkout"}) or vector(0)
+      - record: checkout:requests_per_second
+        expr: sum(rate(checkout_requests_total{job="checkout"}[1m]))
+      - record: checkout:error_ratio
+        expr: |
+          sum(rate(checkout_requests_total{job="checkout",code=~"5.."}[1m]))
+          / (checkout:requests_per_second > 0)
+      - alert: CheckoutUnavailable
+        expr: checkout:targets_up == 0
+        for: 30s
+        labels: {severity: critical}
+        annotations:
+          summary: No checkout replicas can be scraped
+      - alert: CheckoutDegraded
+        expr: checkout:targets_up > 0 and checkout:targets_up < 4
+        for: 2m
+        labels: {severity: warning}
+        annotations:
+          summary: Fewer than four checkout replicas are reporting
+      - alert: CheckoutHighErrors
+        expr: checkout:error_ratio > 0.05 and checkout:requests_per_second >= 1
+        for: 1m
+        labels: {severity: critical}
+        annotations:
+          summary: More than 5% of checkout requests are failing
+      - alert: CheckoutTrafficMissing
+        expr: |
+          (checkout:requests_per_second == 0 or absent(checkout:requests_per_second))
+          and checkout:targets_up > 0
+        for: 2m
+        labels: {severity: warning}
+        annotations:
+          summary: Checkout is reachable but request traffic or counters are missing
+  - name: monitoring
+    rules:
+      - alert: AlertmanagerUnavailable
+        expr: up{job="alertmanager"} == 0 or absent(up{job="alertmanager"})
+        for: 30s
+        labels: {severity: critical}
+        annotations:
+          summary: Inspect Alertmanager locally because alert delivery may be interrupted
+      - alert: IncidentDeliveryFailed
+        expr: sum(increase(alertmanager_notification_requests_failed_total{job="alertmanager",integration="webhook"}[5m])) > 0
+        labels: {severity: warning}
+        annotations:
+          summary: Alertmanager failed to reach the incident receiver
+      - alert: CloudPilotDrill
+        expr: sum(up{job="drill"}) == 0
+        for: 10s
+        labels: {severity: test}
+        annotations:
+          summary: Local synthetic probe is offline

@@ -23,6 +23,8 @@ jobs:
           uv sync --locked
           uv run --frozen pytest -q
           uv run --frozen bash tests/publish-local.sh
+      - name: Check restricted monitoring bundle and exercise incident rules
+        run: uv run --frozen bash tests/monitoring-ci.sh
       - name: Build dashboard and API image
         run: docker build -t cloudpilot:local .
       - name: Verify the running container
@@ -44,14 +46,33 @@ jobs:
           curl -fsS --max-time 3 --retry 15 --retry-all-errors --retry-delay 1 --retry-max-time 30 http://127.0.0.1:8080/healthz
           curl -fsS --json '{"sku":"notebook","quantity":2}' http://127.0.0.1:8080/checkout |
             python -c 'import json, os, sys; q=json.load(sys.stdin); assert q["version"]==os.environ["GITHUB_SHA"] and q["total_paise"]==25000'
-      - name: Scan the tested checkout image with Trivy
+      - name: Verify Trivy and scan committed source for secrets and vulnerable dependencies
         run: |
           curl --fail --location --silent --show-error --retry 3 \
             https://github.com/aquasecurity/trivy/releases/download/v0.77.0/trivy_0.77.0_Linux-64bit.tar.gz -o /tmp/trivy.tar.gz
           echo 'c9504e6ff8184b91e8e7266c84ad8538f76347f1e5488e07cb083855883cd9a6  /tmp/trivy.tar.gz' | sha256sum -c -
           tar -xzf /tmp/trivy.tar.gz -C /tmp trivy
+          mkdir "$RUNNER_TEMP/source"
+          git archive HEAD | tar -x -C "$RUNNER_TEMP/source"
+          # Keep matched secret text out of public logs and artifacts.
+          if ! /tmp/trivy fs --scanners secret --exit-code 1 --format json \
+            --output "$RUNNER_TEMP/secrets.json" "$RUNNER_TEMP/source"; then
+            jq -r '.Results[] | .Target as $file | .Secrets[]? | [$file, .RuleID, .StartLine] | @tsv' "$RUNNER_TEMP/secrets.json"
+            exit 1
+          fi
+          /tmp/trivy fs --scanners vuln --ignore-unfixed --severity HIGH,CRITICAL --exit-code 1 --no-progress "$RUNNER_TEMP/source"
+      - name: Scan the tested checkout image and generate its CycloneDX inventory
+        run: |
           docker save -o checkout.tar cloudpilot-checkout:tested
           /tmp/trivy image --input checkout.tar --scanners vuln --ignore-unfixed --severity HIGH,CRITICAL --exit-code 1 --no-progress
+          /tmp/trivy image --input checkout.tar --format cyclonedx --output checkout.cdx.json
+          jq -e '.bomFormat == "CycloneDX" and (.components | length > 0)' checkout.cdx.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: checkout-sbom
+          path: checkout.cdx.json
+          if-no-files-found: error
+          retention-days: 14
       - name: Verify an isolated PR preview and remove it
         if: github.event_name == 'pull_request'
         env:
