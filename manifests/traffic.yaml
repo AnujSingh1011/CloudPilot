@@ -1,0 +1,72 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: traffic
+  annotations:
+    cloudpilot.dev/source: 1f86477bea1f9fc9f00e2ed4f7b28348151b096f
+    argocd.argoproj.io/sync-wave: '-1'
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: traffic
+  template:
+    metadata:
+      labels:
+        app: traffic
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+      - name: traffic
+        image: ghcr.io/anujsingh1011/cloudpilot-checkout@sha256:973ccb8da6df779f76db5af15aaeab551cb180df95f058ee1d52d32ca1a3879a
+        imagePullPolicy: IfNotPresent
+        args:
+        - checkout.driver:app
+        - --host
+        - 0.0.0.0
+        - --port
+        - '8080'
+        - --no-access-log
+        ports:
+        - containerPort: 8080
+        readinessProbe:
+          httpGet:
+            path: /healthz
+            port: 8080
+          periodSeconds: 3
+        livenessProbe:
+          httpGet:
+            path: /healthz
+            port: 8080
+          periodSeconds: 10
+        resources:
+          requests:
+            cpu: 25m
+            memory: 48Mi
+          limits:
+            cpu: 300m
+            memory: 160Mi
+        securityContext:
+          readOnlyRootFilesystem: true
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+      imagePullSecrets:
+      - name: ghcr-cloudpilot
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: traffic
+spec:
+  selector:
+    app: traffic
+  ports:
+  - port: 80
+    targetPort: 8080
