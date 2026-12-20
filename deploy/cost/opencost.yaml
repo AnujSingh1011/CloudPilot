@@ -1,0 +1,203 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: cloudpilot-cost
+  labels:
+    pod-security.kubernetes.io/enforce: restricted
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: opencost
+  namespace: cloudpilot-cost
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: pricing-watcher
+  namespace: cloudpilot-cost
+rules:
+  - apiGroups: [""]
+    resources: [configmaps]
+    verbs: [list, watch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: pricing-watcher
+  namespace: cloudpilot-cost
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: pricing-watcher
+subjects:
+  - kind: ServiceAccount
+    name: opencost
+    namespace: cloudpilot-cost
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: cloudpilot-cost-reader
+rules:
+  - apiGroups: [""]
+    resources: [nodes, pods, namespaces, services, persistentvolumes, persistentvolumeclaims, replicationcontrollers, resourcequotas, limitranges, endpoints]
+    verbs: [get, list, watch]
+  - apiGroups: [apps]
+    resources: [deployments, replicasets, daemonsets, statefulsets]
+    verbs: [get, list, watch]
+  - apiGroups: [batch]
+    resources: [jobs, cronjobs]
+    verbs: [get, list, watch]
+  - apiGroups: [storage.k8s.io]
+    resources: [storageclasses]
+    verbs: [get, list, watch]
+  - apiGroups: [policy]
+    resources: [poddisruptionbudgets]
+    verbs: [get, list, watch]
+  - apiGroups: [autoscaling]
+    resources: [horizontalpodautoscalers]
+    verbs: [get, list, watch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: cloudpilot-cost-reader
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: cloudpilot-cost-reader
+subjects:
+  - kind: ServiceAccount
+    name: opencost
+    namespace: cloudpilot-cost
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: local-pricing
+  namespace: cloudpilot-cost
+data:
+  default.json: |
+    {
+      "provider": "custom", "description": "CloudPilot simulated USD rates",
+      "CPU": "0.03", "RAM": "0.004", "GPU": "0", "storage": "0",
+      "spotCPU": "0.03", "spotRAM": "0.004",
+      "zoneNetworkEgress": "0", "regionNetworkEgress": "0", "internetNetworkEgress": "0"
+    }
+  prometheus.yml: |
+    global:
+      scrape_interval: 15s
+      scrape_timeout: 10s
+    scrape_configs:
+      # Give OpenCost an independent live target while its own API is still booting.
+      - job_name: prometheus
+        scrape_interval: 2s
+        scrape_timeout: 1s
+        static_configs:
+          - targets: ['127.0.0.1:9090']
+        metric_relabel_configs:
+          - source_labels: [__name__]
+            regex: 'prometheus_build_info'
+            action: keep
+      - job_name: opencost
+        honor_labels: true
+        static_configs:
+          - targets: ['127.0.0.1:9003']
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: opencost
+  namespace: cloudpilot-cost
+spec:
+  replicas: 1
+  strategy: {type: Recreate}
+  selector:
+    matchLabels: {app: cloudpilot-cost}
+  template:
+    metadata:
+      labels: {app: cloudpilot-cost}
+      annotations: {cloudpilot.dev/cost-config: "2"}
+    spec:
+      serviceAccountName: opencost
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        fsGroup: 1001
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: opencost
+          # OpenCost 1.122.0
+          image: ghcr.io/opencost/opencost@sha256:8e8f5ef74550f15878689de8ed57bafa3205e1a11e2f8c8b71f8f14b17ee65a1
+          env:
+            - {name: INSTALL_NAMESPACE, value: cloudpilot-cost}
+            - {name: CLUSTER_ID, value: kind-cloudpilot}
+            - {name: PROMETHEUS_SERVER_ENDPOINT, value: "http://127.0.0.1:9090"}
+            - {name: PROMETHEUS_QUERY_RESOLUTION_SECONDS, value: "15"}
+            - {name: CLOUD_COST_ENABLED, value: "false"}
+            - {name: AWS_EC2_METADATA_DISABLED, value: "true"}
+            - {name: EMIT_KSM_V1_METRICS, value: "true"}
+            - {name: CONFIG_PATH, value: /var/configs}
+            - {name: LOG_LEVEL, value: warn}
+          ports: [{containerPort: 9003}]
+          readinessProbe:
+            httpGet: {path: /healthz, port: 9003}
+            periodSeconds: 5
+          securityContext:
+            runAsUser: 1001
+            allowPrivilegeEscalation: false
+            capabilities: {drop: ["ALL"]}
+          resources:
+            requests: {cpu: 40m, memory: 96Mi}
+            limits: {cpu: 500m, memory: 512Mi}
+          volumeMounts:
+            - {name: config, mountPath: /var/configs/default.json, subPath: default.json, readOnly: true}
+            - {name: identity, mountPath: /var/run/secrets/kubernetes.io/serviceaccount, readOnly: true}
+      initContainers:
+        - name: prometheus
+          restartPolicy: Always
+          startupProbe:
+            exec:
+              command:
+                - /bin/sh
+                - -ec
+                - /bin/promtool query instant http://127.0.0.1:9090 'up{job="prometheus"}' | grep -q '=> 1 '
+            periodSeconds: 2
+            timeoutSeconds: 3
+            failureThreshold: 30
+          # Same Prometheus 3.17.0 build as the Kind lab, independent time series.
+          image: docker.io/prom/prometheus@sha256:a6f2ddb4d32d78318cb4b13444db5bc15121785be19b74599ae1067a9a20761c
+          args:
+            - --config.file=/config/prometheus.yml
+            - --web.listen-address=127.0.0.1:9090
+            - --storage.tsdb.path=/data
+            - --storage.tsdb.retention.time=3h
+            - --storage.tsdb.retention.size=180MB
+          securityContext:
+            runAsUser: 65534
+            readOnlyRootFilesystem: true
+            allowPrivilegeEscalation: false
+            capabilities: {drop: ["ALL"]}
+          resources:
+            requests: {cpu: 40m, memory: 96Mi}
+            limits: {cpu: 400m, memory: 384Mi}
+          volumeMounts:
+            - {name: config, mountPath: /config, readOnly: true}
+            - {name: tsdb, mountPath: /data}
+      volumes:
+        - name: config
+          configMap: {name: local-pricing}
+        - name: tsdb
+          emptyDir: {sizeLimit: 512Mi}
+        - name: identity
+          projected:
+            sources:
+              - serviceAccountToken: {path: token, expirationSeconds: 3600}
+              - configMap:
+                  name: kube-root-ca.crt
+                  items: [{key: ca.crt, path: ca.crt}]
+              - downwardAPI:
+                  items:
+                    - path: namespace
+                      fieldRef: {fieldPath: metadata.namespace}
