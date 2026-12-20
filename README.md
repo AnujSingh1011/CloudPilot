@@ -12,6 +12,10 @@ CloudPilot demonstrates a canary release from a Git commit to four Kubernetes re
 
 Start with the [Kubernetes lab](docs/kubernetes.md) and [GitOps runbook](docs/gitops.md) for setup, registry access, rollback drills and cleanup. With the local port forwards running, open the [traffic console](http://127.0.0.1:8780) to request a quote or [Prometheus](http://127.0.0.1:9095) to explore metrics.
 
+## DevSecOps and monitoring
+
+[Milestone 6](docs/monitoring.md) adds source and dependency scanning, a checkout SBOM, deployment policies, and a local Prometheus, Grafana and Alertmanager stack. Use the [incident drill](docs/monitoring.md#get-a-live-view) to verify alert delivery and recovery without interrupting checkout.
+
 ## Pull request previews and cost allocation
 
 [Milestone 5](docs/previews.md) builds a checkout preview from a reviewed PR commit inside the local Kind cluster. It includes a per-PR namespace, resource quotas, a time limit, a cleanup watcher and an OpenCost report with simulated prices. GitHub Actions also runs a disposable preview for each PR. No AWS account is needed.
@@ -89,4 +93,5 @@ Open [the containerized lab](http://127.0.0.1:8766). The container runs as user 
 | 3. GitOps | GitHub Actions, GHCR, digest-pinned manifests and Argo CD | Match a source commit to its registry digest, deployment commit and rollout result |
 | 4. AWS | Terraform for VPC, EKS, IAM and ECR with offline tests and a cost review | Validate the stack with Terraform's mock AWS provider |
 | 5. Cost and previews | Local Kind PR namespaces, quotas, expiry and OpenCost allocation | Verify a quote, inspect cost and confirm namespace removal |
+| 6. DevSecOps and monitoring | Trivy, CycloneDX, deployment policies, Grafana and Alertmanager | Reject unsafe manifests, query live checkout metrics and verify firing and resolved notifications |
 

@@ -1,0 +1,111 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: monitoring
+spec:
+  replicas: 1
+  strategy: {type: Recreate}
+  selector:
+    matchLabels: {app: monitoring}
+  template:
+    metadata:
+      labels: {app: monitoring}
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65534
+        fsGroup: 65534
+        seccompProfile: {type: RuntimeDefault}
+      # Share only the pod network. All HTTP listeners bind to loopback.
+      containers:
+        - name: prometheus
+          # prom/prometheus:v3.17.0
+          image: docker.io/prom/prometheus@sha256:a6f2ddb4d32d78318cb4b13444db5bc15121785be19b74599ae1067a9a20761c
+          args:
+            - --config.file=/config/prometheus.yml
+            - --web.listen-address=127.0.0.1:9090
+            - --storage.tsdb.path=/prometheus
+            - --storage.tsdb.retention.time=6h
+            - --storage.tsdb.retention.size=256MB
+          securityContext: &locked
+            readOnlyRootFilesystem: true
+            allowPrivilegeEscalation: false
+            capabilities: {drop: ["ALL"]}
+          resources:
+            requests: {cpu: 40m, memory: 96Mi}
+            limits: {cpu: 400m, memory: 384Mi}
+          volumeMounts:
+            - &config {name: config, mountPath: /config, readOnly: true}
+            - {name: metrics, mountPath: /prometheus}
+        - name: alertmanager
+          # prom/alertmanager:v0.35.1
+          image: docker.io/prom/alertmanager@sha256:4e3d029e69c7f61dd53a2b31a3dc427a2b81736cffca185c0854075e07969e36
+          args:
+            - --config.file=/config/alertmanager.yml
+            - --storage.path=/alertmanager
+            - --web.listen-address=127.0.0.1:9093
+            - --cluster.listen-address=
+          securityContext: *locked
+          resources:
+            requests: {cpu: 10m, memory: 32Mi}
+            limits: {cpu: 200m, memory: 128Mi}
+          volumeMounts:
+            - *config
+            - {name: alerts, mountPath: /alertmanager}
+        - name: grafana
+          # grafana/grafana:13.4.0
+          image: docker.io/grafana/grafana@sha256:0dcf4655bb133fe9f477dadc16c89b28d3da234b4598221ea693c391ac0d68b2
+          securityContext:
+            <<: *locked
+            runAsUser: 472
+          env:
+            - {name: GF_SERVER_HTTP_ADDR, value: "127.0.0.1"}
+            - {name: GF_ANALYTICS_REPORTING_ENABLED, value: "false"}
+            - {name: GF_ANALYTICS_CHECK_FOR_UPDATES, value: "false"}
+            - {name: GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES, value: "false"}
+            - {name: GF_PLUGINS_PREINSTALL_DISABLED, value: "true"}
+            - {name: GF_SECURITY_DISABLE_INITIAL_ADMIN_CREATION, value: "true"}
+            - {name: GF_AUTH_DISABLE_LOGIN_FORM, value: "true"}
+            - {name: GF_AUTH_ANONYMOUS_ENABLED, value: "true"}
+            - {name: GF_AUTH_ANONYMOUS_ORG_ROLE, value: Viewer}
+            - {name: GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH, value: /boards/checkout.json}
+          resources:
+            requests: {cpu: 75m, memory: 128Mi}
+            limits: {cpu: 750m, memory: 512Mi}
+          volumeMounts:
+            - {name: config, subPath: datasources.yaml, mountPath: /etc/grafana/provisioning/datasources/cloudpilot.yaml, readOnly: true}
+            - {name: config, subPath: dashboards.yaml, mountPath: /etc/grafana/provisioning/dashboards/cloudpilot.yaml, readOnly: true}
+            - {name: config, subPath: checkout.json, mountPath: /boards/checkout.json, readOnly: true}
+            - {name: grafana, mountPath: /var/lib/grafana}
+            - {name: tmp, mountPath: /tmp}
+        - name: receiver
+          # python:3.13-alpine3.23
+          image: docker.io/library/python@sha256:bf88c40985006a79ca25458159a4da1dffc457f9ae234e948b2d6df56ca5ebd2
+          command: [python, -IB, /config/receiver.py]
+          securityContext: *locked
+          resources:
+            requests: {cpu: 10m, memory: 24Mi}
+            limits: {cpu: 150m, memory: 96Mi}
+          # Check every loopback listener from inside the pod.
+          readinessProbe:
+            exec:
+              command:
+                - python
+                - -IBc
+                - |
+                  import urllib.request
+                  for endpoint in ("9090/-/ready", "9093/-/ready", "3000/api/health", "9080/incidents"):
+                      urllib.request.urlopen("http://127.0.0.1:" + endpoint, timeout=1).close()
+            periodSeconds: 10
+            timeoutSeconds: 5
+          volumeMounts:
+            - *config
+            - {name: scratch, mountPath: /scratch}
+      volumes:
+        - {name: config, configMap: {name: monitoring}}
+        - {name: metrics, emptyDir: {sizeLimit: 512Mi}}
+        - {name: alerts, emptyDir: {sizeLimit: 32Mi}}
+        - {name: grafana, emptyDir: {sizeLimit: 128Mi}}
+        - {name: tmp, emptyDir: {sizeLimit: 32Mi}}
+        - {name: scratch, emptyDir: {sizeLimit: 1Mi}}

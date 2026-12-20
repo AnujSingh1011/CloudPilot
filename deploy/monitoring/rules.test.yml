@@ -1,0 +1,84 @@
+rule_files: [rules.yml]
+evaluation_interval: 5s
+tests:
+  - name: Missing DNS results are an outage, with a grace period
+    interval: 5s
+    input_series: []
+    alert_rule_test:
+      - eval_time: 25s
+        alertname: CheckoutUnavailable
+        exp_alerts: []
+      - eval_time: 30s
+        alertname: CheckoutUnavailable
+        exp_alerts:
+          - exp_labels: {severity: critical}
+            exp_annotations: {summary: No checkout replicas can be scraped}
+  - name: One reporting target with missing counters
+    interval: 5s
+    input_series:
+      - series: 'up{job="checkout"}'
+        values: '1+0x30'
+    alert_rule_test:
+      - eval_time: 2m
+        alertname: CheckoutDegraded
+        exp_alerts:
+          - exp_labels: {severity: warning}
+            exp_annotations: {summary: Fewer than four checkout replicas are reporting}
+      - eval_time: 2m
+        alertname: CheckoutTrafficMissing
+        exp_alerts:
+          - exp_labels: {severity: warning}
+            exp_annotations: {summary: Checkout is reachable but request traffic or counters are missing}
+  - name: Sustained 10 percent failure, then recovery
+    interval: 5s
+    input_series:
+      - series: 'checkout_requests_total{job="checkout",code="200"}'
+        values: '0+45x40'
+      - series: 'checkout_requests_total{job="checkout",code="503"}'
+        values: '0+5x16 80+0x24'
+    alert_rule_test:
+      - eval_time: 55s
+        alertname: CheckoutHighErrors
+        exp_alerts: []
+      - eval_time: 75s
+        alertname: CheckoutHighErrors
+        exp_alerts:
+          - exp_labels: {severity: critical}
+            exp_annotations: {summary: More than 5% of checkout requests are failing}
+      - eval_time: 3m
+        alertname: CheckoutHighErrors
+        exp_alerts: []
+  - name: Low volume failures do not page
+    interval: 5s
+    input_series:
+      - series: 'checkout_requests_total{job="checkout",code="503"}'
+        values: '0+1x30'
+    alert_rule_test:
+      - eval_time: 2m
+        alertname: CheckoutHighErrors
+        exp_alerts: []
+  - name: Webhook delivery failure visible even if notifications cannot arrive
+    interval: 5s
+    input_series:
+      - series: 'alertmanager_notification_requests_failed_total{job="alertmanager",integration="webhook"}'
+        values: '0 0 1 1'
+    alert_rule_test:
+      - eval_time: 15s
+        alertname: IncidentDeliveryFailed
+        exp_alerts:
+          - exp_labels: {severity: warning}
+            exp_annotations: {summary: Alertmanager failed to reach the incident receiver}
+  - name: Synthetic failure recovers
+    interval: 5s
+    input_series:
+      - series: 'up{job="drill"}'
+        values: '0 0 0 1'
+    alert_rule_test:
+      - eval_time: 10s
+        alertname: CloudPilotDrill
+        exp_alerts:
+          - exp_labels: {severity: test}
+            exp_annotations: {summary: Local synthetic probe is offline}
+      - eval_time: 15s
+        alertname: CloudPilotDrill
+        exp_alerts: []
