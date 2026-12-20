@@ -1,0 +1,7 @@
+**
+!checkout/
+!checkout/*.py
+!checkout/index.html
+!pyproject.toml
+!uv.lock
+checkout/__pycache__/

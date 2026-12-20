@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CloudPilot · Kubernetes</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f7fc;color:#172742;font:15px/1.5 'Segoe UI',sans-serif}
+header{background:#10254a;color:white}header div,main{width:min(94%,1000px);margin:auto}
+header div,.row,form{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header div{height:68px}header strong{font-size:21px;letter-spacing:-.7px}
+header span{color:#b6d3ff;font-size:14px}h1{font-size:30px;letter-spacing:-1px;margin:28px 0 0}
+h2{font-size:17px;margin:0 0 12px}p{margin:4px 0 18px;color:#526482}
+section,article{background:white;border:1px solid #dfe6f1;border-radius:14px;padding:20px;margin-bottom:18px}
+article{flex:1;min-width:130px;color:#526482}article b{display:block;color:#172742;font-size:28px;font-variant-numeric:tabular-nums}
+table{border-collapse:collapse;text-align:left;width:100%;white-space:nowrap;font-size:14px}
+td,th{padding:8px;border-bottom:1px solid #e8edf6}th{color:#5a6a83;font-weight:500}
+section{overflow:auto}input,select,button{font:inherit;border-radius:8px;padding:8px 12px;border:1px solid #cad6ec;background:white}
+button{color:white;background:#255cde;border-color:#255cde;cursor:pointer}form{justify-content:flex-start}
+output{display:block;margin-top:12px;color:#2351bb;overflow-wrap:anywhere}
+#state{font-weight:600;color:#057256;background:#dbf6ed;padding:5px 13px;border-radius:30px}
+#state.bad{color:#a32a13;background:#ffecdf}footer{color:#566782;margin:18px 0 32px;font-size:13px}
+@media(max-width:580px){.row{gap:6px}article{min-width:90px;padding:12px;font-size:12px}article b{font-size:22px}header span{font-size:12px}section{padding:14px}h1{font-size:26px}}
+</style>
+<header><div><strong>☁ CloudPilot</strong><span>kind-cloudpilot / cloudpilot</span></div></header>
+<main>
+<div class="row"><h1>Checkout traffic</h1><span id="state">Connecting</span></div>
+<p>The load generator sends HTTP requests through the Kubernetes Service. Totals cover the last 60 seconds.</p>
+<div class="row">
+<article>Requests<b id="hits">—</b></article><article>Errors<b id="errors">—</b></article><article>Success rate<b id="success">—</b></article>
+</div>
+<section><h2>Pods that served requests</h2>
+<table><thead><tr><th>Pod</th><th>Release</th><th>Requests</th><th>Errors</th></tr></thead><tbody id="pods"></tbody></table></section>
+<section><h2>Try a checkout quote</h2>
+<form><label>Product <select id="sku"><option value="notebook">Notebook</option><option value="mug">Mug</option><option value="tote">Tote bag</option></select></label>
+<label>Quantity <input type="number" id="quantity" value="2" min="1" max="50" required></label>
+<button>Get quote</button></form>
+<output id="result">This calls the live service. No orders or payments are created.</output></section>
+<section><h2>Latest load generator responses</h2>
+<table><thead><tr><th>Time</th><th>HTTP</th><th>Latency</th><th>Pod</th></tr></thead><tbody id="recent"></tbody></table></section>
+<footer>Argo Rollouts evaluates each candidate using Prometheus metrics. This page shows client observations across all revisions.</footer>
+</main>
+<script>
+const el=id=>document.getElementById(id)
+function render(id,rows){
+  const table=el(id)
+  table.replaceChildren()
+  for(const row of rows){
+    const tr=table.insertRow()
+    for(const value of row) tr.insertCell().textContent=value
+  }
+}
+async function refresh(){
+  const state=el('state')
+  try{
+    const r=await fetch('/traffic',{cache:'no-store',signal:AbortSignal.timeout(3500)})
+    const t=await r.json()
+    el('hits').textContent=t.requests
+    el('errors').textContent=t.errors
+    el('success').textContent=t.requests?((1-t.errors/t.requests)*100).toFixed(1)+'%':'—'
+    render('pods',t.pods.map(p=>[p.pod,p.version,p.hits,p.errors]))
+    render('recent',t.recent.map(p=>[new Date(p.at*1000).toLocaleTimeString(),p.status,p.ms+' ms',p.pod]))
+    const ok=t.recent.length && t.recent.every(x=>x.status===200)
+    state.className=ok?'':'bad'
+    state.textContent=ok?'● Live':'Check responses'
+  }catch{state.textContent='Disconnected';state.className='bad'}
+  setTimeout(refresh,1500)
+}
+document.querySelector('form').onsubmit=async e=>{
+  e.preventDefault()
+  try{
+    const reply=await fetch('/quote',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({sku:el('sku').value,quantity:Number(el('quantity').value)})})
+    const q=await reply.json()
+    el('result').textContent=reply.ok?'₹'+(q.total_paise/100).toFixed(2)+' · HTTP 200 · '+q.version+' · '+q.pod:'HTTP '+reply.status+' · '+(q.error||'Invalid quote')
+  }catch{el('result').textContent='Could not reach the service.'}
+}
+refresh()
+</script>
+</html>

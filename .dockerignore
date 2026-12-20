@@ -1,0 +1,13 @@
+**
+!cloudpilot/
+!cloudpilot/*.py
+!web/
+!web/package*.json
+!web/index.html
+!web/src.jsx
+!web/style.css
+!pyproject.toml
+!uv.lock
+web/node_modules
+web/dist
+cloudpilot/__pycache__

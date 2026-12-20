@@ -1,0 +1,71 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: manifest-git
+spec:
+  selector: {app: manifest-git}
+  ports: [{port: 80, targetPort: 8080}]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: manifest-git
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: manifest-git}
+  template:
+    metadata:
+      labels: {app: manifest-git}
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        fsGroup: 10001
+        seccompProfile: {type: RuntimeDefault}
+      initContainers:
+        - name: checkout
+          image: cloudpilot-git:local
+          imagePullPolicy: Never
+          # The same emptyDir can survive a node restart and a second init.
+          command: [sh, -ec]
+          args:
+            - |
+              git init --bare -q "$1"
+              git -C "$1" fetch --no-tags "$2" refs/heads/cloudpilot-deploy:refs/heads/cloudpilot-deploy
+              git -C "$1" symbolic-ref HEAD refs/heads/cloudpilot-deploy
+            - checkout
+            - /data/cloudpilot.git
+            - /source/release.bundle
+          volumeMounts:
+            - {name: source, mountPath: /source, readOnly: true}
+            - {name: repo, mountPath: /data}
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: {drop: ["ALL"]}
+      containers:
+        - name: git
+          image: cloudpilot-git:local
+          imagePullPolicy: Never
+          ports: [{containerPort: 8080}]
+          readinessProbe:
+            tcpSocket: {port: 8080}
+            periodSeconds: 2
+          securityContext:
+            readOnlyRootFilesystem: true
+            allowPrivilegeEscalation: false
+            capabilities: {drop: ["ALL"]}
+          resources:
+            requests: {cpu: 10m, memory: 16Mi}
+            limits: {cpu: 250m, memory: 96Mi}
+          volumeMounts:
+            - {name: repo, mountPath: /data, readOnly: true}
+            - {name: tmp, mountPath: /tmp}
+      volumes:
+        - name: repo
+          emptyDir: {}
+        - name: tmp
+          emptyDir: {}
+        - name: source
+          configMap: {name: cloudpilot-release}

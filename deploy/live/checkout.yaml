@@ -1,0 +1,109 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: checkout
+spec:
+  selector: {app: checkout}
+  ports: [{port: 80, targetPort: 8080}]
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: checkout-pods
+spec:
+  clusterIP: None
+  selector: {app: checkout}
+  ports: [{port: 8080, targetPort: 8080}]
+---
+apiVersion: argoproj.io/v1alpha1
+kind: AnalysisTemplate
+metadata:
+  name: checkout-errors
+spec:
+  args:
+    - name: revision
+  metrics:
+    - name: candidate-error-ratio
+      count: 1
+      failureLimit: 0
+      successCondition: len(result) == 1 && result[0] >= 0 && result[0] <= 0.05
+      failureCondition: len(result) != 1 || result[0] < 0 || result[0] > 0.05
+      provider:
+        prometheus:
+          address: http://prometheus.cloudpilot.svc.cluster.local:9090
+          # A missing series or fewer than eight estimated requests fails the gate.
+          query: |
+            (
+              (
+                sum(increase(checkout_requests_total{revision="{{args.revision}}",code="503"}[15s]))
+                /
+                sum(increase(checkout_requests_total{revision="{{args.revision}}"}[15s]))
+              )
+              and
+              sum(increase(checkout_requests_total{revision="{{args.revision}}"}[15s])) >= 8
+            ) or vector(-1)
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Rollout
+metadata:
+  name: checkout
+spec:
+  replicas: 4
+  revisionHistoryLimit: 4
+  progressDeadlineSeconds: 180
+  progressDeadlineAbort: true
+  selector:
+    matchLabels: {app: checkout}
+  strategy:
+    canary:
+      maxSurge: 1
+      maxUnavailable: 0
+      steps:
+        - setWeight: 25
+        - pause: {duration: 24s}
+        - analysis: &gate
+            templates:
+              - templateName: checkout-errors
+            args:
+              - name: revision
+                valueFrom:
+                  podTemplateHashValue: Latest
+        - setWeight: 50
+        - pause: {duration: 24s}
+        - analysis: *gate
+  template:
+    metadata:
+      labels: {app: checkout}
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: checkout
+          image: cloudpilot-checkout:v2
+          imagePullPolicy: Never
+          # Serve in-flight connections while kube-proxy removes retiring endpoints.
+          lifecycle:
+            preStop:
+              sleep: {seconds: 5}
+          env:
+            - name: POD_HASH
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.labels['rollouts-pod-template-hash']
+          ports: [{containerPort: 8080}]
+          readinessProbe:
+            httpGet: {path: /healthz, port: 8080}
+            periodSeconds: 2
+          livenessProbe:
+            httpGet: {path: /healthz, port: 8080}
+            periodSeconds: 8
+          resources:
+            requests: {cpu: 25m, memory: 48Mi}
+            limits: {cpu: 300m, memory: 160Mi}
+          securityContext:
+            readOnlyRootFilesystem: true
+            allowPrivilegeEscalation: false
+            capabilities: {drop: ["ALL"]}

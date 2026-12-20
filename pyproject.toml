@@ -1,0 +1,17 @@
+[project]
+name = "cloudpilot"
+version = "0.1.0"
+description = "A local canary deployment lab with automatic rollback"
+requires-python = ">=3.13,<3.15"
+dependencies = [
+    "fastapi>=0.115,<1",
+    "prometheus-client>=0.21,<1",
+    "uvicorn>=0.34,<1",
+]
+
+[dependency-groups]
+dev = ["httpx>=0.28,<1", "pytest>=8,<10", "pyyaml>=6,<7"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
