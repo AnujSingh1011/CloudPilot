@@ -12,6 +12,10 @@ CloudPilot demonstrates a canary release from a Git commit to four Kubernetes re
 
 Start with the [Kubernetes lab](docs/kubernetes.md) and [GitOps runbook](docs/gitops.md) for setup, registry access, rollback drills and cleanup. With the local port forwards running, open the [traffic console](http://127.0.0.1:8780) to request a quote or [Prometheus](http://127.0.0.1:9095) to explore metrics.
 
+## AWS infrastructure
+
+[Terraform configuration](infra/aws) defines a two-zone VPC, private EKS workers, IAM access and an ECR repository. [AWS infrastructure checks](.github/workflows/terraform.yml) run with a mock provider and no AWS credentials. See the [AWS runbook](docs/aws.md) for the cost model, state storage, access, validation and teardown. The existing Kind deployment continues to use GHCR until you deliberately migrate a workload.
+
 ## Milestone 1 simulator
 
 The original React and FastAPI lab below remains available for practicing releases without Kubernetes. Its controls affect only the simulator.
@@ -79,6 +83,6 @@ Open [the containerized lab](http://127.0.0.1:8766). The container runs as user 
 | 1. Release lab | React, FastAPI, simulation, tests | A healthy candidate is promoted and a faulty one rolls back |
 | 2. Real workloads | Deployed checkout on Kind with Argo Rollouts, Prometheus and a load generator | Measure real HTTP failures, capture a failed analysis, verify stable traffic recovery and pod replacement |
 | 3. GitOps | GitHub Actions, GHCR, digest-pinned manifests and Argo CD | Match a source commit to its registry digest, deployment commit and rollout result |
-| 4. AWS | Plan VPC, ECR and EKS with Terraform, review cost and teardown before provisioning | Recreate and remove a test environment and verify no billable resources remain |
+| 4. AWS | Terraform for VPC, EKS, IAM and ECR with offline tests and a cost review | Recreate and remove a test environment and verify no billable resources remain |
 | 5. Cost and previews | Per-PR namespaces, quotas, expiry and OpenCost allocation | Show a preview's estimated cost and verify cleanup when its PR closes |
 

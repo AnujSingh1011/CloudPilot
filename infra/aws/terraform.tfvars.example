@@ -1,0 +1,10 @@
+# Copy to terraform.tfvars and replace both placeholders locally.
+aws_account_id = "000000000000"
+admin_role_arn = "arn:aws:iam::000000000000:role/CloudPilotAdmin"
+
+region             = "ap-south-1"
+availability_zones = ["ap-south-1a", "ap-south-1b"]
+environment        = "dev"
+vpc_cidr           = "10.42.0.0/16"
+nat_per_az         = false
+# operator_cidr    = "203.0.113.10/32" # Replace with your public IPv4 address, or keep private.
