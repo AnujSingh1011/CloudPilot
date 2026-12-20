@@ -6,6 +6,7 @@ __pycache__/
 *.pyc
 node_modules/
 web/dist/
+web/dist-platform/
 .local/
 .env
 *.tfstate*

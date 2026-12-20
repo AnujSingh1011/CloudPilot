@@ -4,6 +4,10 @@
 
 CloudPilot demonstrates a canary release from a Git commit to four Kubernetes replicas. Argo Rollouts evaluates the candidate against Prometheus measurements from real requests to a FastAPI checkout service. The cluster runs on Docker Desktop with Kind and needs no AWS account.
 
+## Internal developer platform
+
+[Milestone 8](docs/platform.md) brings live checkout health, environment management, simulated OpenCost allocation, rollback, activity and incident reports into one React and FastAPI console. With the Kind lab running, use `./scripts/start-platform.ps1 -PrepareImages` to prepare the catalog and [open the portal](http://127.0.0.1:8788/). The portal manages its own local sandboxes and keeps the GitOps checkout read-only.
+
 ## Follow a release
 
 1. [GitHub Actions](https://github.com/AnujSingh1011/CloudPilot/actions/workflows/ci.yml) tests both services, builds their Docker images, exercises the running containers and scans the checkout image with Trivy.
@@ -99,4 +103,5 @@ Open [the containerized lab](http://127.0.0.1:8766). The container runs as user 
 | 5. Cost and previews | Local Kind PR namespaces, quotas, expiry and OpenCost allocation | Verify a quote, inspect cost and confirm namespace removal |
 | 6. DevSecOps and monitoring | Trivy, CycloneDX, deployment policies, Grafana and Alertmanager | Reject unsafe manifests, query live checkout metrics and verify firing and resolved notifications |
 | 7. SRE and chaos | Error budgets, multi-window alerts, k6 and automated pod replacement | Measure correct quotes, p95 and recovery under load, then verify cleanup |
+| 8. Internal developer platform | Self-service catalog, sandbox lifecycle, temporary service access and SRE reports | Deploy, resize, roll back and connect to a sandbox, then verify recovery from the dashboard |
 
