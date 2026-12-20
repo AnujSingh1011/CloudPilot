@@ -34,12 +34,15 @@ import {
 } from './overview'
 import '@fontsource-variable/inter'
 import './platform.css'
+import { api, SignIn, Security } from './security'
+import { LogOut } from 'lucide-react'
 
 const tabs = {
   Overview: LayoutDashboard,
   Environments: Boxes,
   Activity: Clock3,
   Reliability: Activity,
+  Security: ShieldCheck,
 }
 const repo = 'https://github.com/AnujSingh1011/CloudPilot'
 const titles = {
@@ -72,7 +75,7 @@ function Details({ rows }) {
     </dl>
   )
 }
-function Dialog({ modal, open, close, send, disabled, links }) {
+function Dialog({ modal, open, close, send, disabled, links, data }) {
   const ref = useRef(null)
   const { kind, row, entry, report } = modal
   const [version, setVersion] = useState(row?.spec.version || 'v2')
@@ -84,10 +87,18 @@ function Dialog({ modal, open, close, send, disabled, links }) {
   const lab = version === 'local'
   const move = (next) => open({ kind: next, row })
   const link = links?.[name]
+  const role = data.identity.role
+  const owner = role === 'owner'
+  const [project, setProject] = useState(
+    row?.project || (row ? 'core' : data.projects[0]?.name || 'core'),
+  )
+  const selected = data.projects.find((p) => p.name === project)
+  const review =
+    (!owner || selected?.protected) && ['deploy', 'update', 'rollback', 'delete'].includes(kind)
   async function access() {
     setSending(true)
     try {
-      await send({ action: link ? 'disconnect' : 'connect', name, revision: row.revision })
+      await send({ action: link ? 'disconnect' : 'connect', name, project, revision: row.revision })
       close()
     } catch (e) {
       setError(e.message)
@@ -105,6 +116,7 @@ function Dialog({ modal, open, close, send, disabled, links }) {
     try {
       await send({
         action: kind,
+        project,
         name,
         revision: row?.revision || '',
         spec: editing ? { version, replicas } : null,
@@ -128,6 +140,22 @@ function Dialog({ modal, open, close, send, disabled, links }) {
           <>
             {kind === 'deploy' ? (
               <>
+                <label>
+                  Project
+                  <select
+                    value={project}
+                    onChange={(e) => {
+                      setProject(e.target.value)
+                      setReplicas(1)
+                    }}
+                  >
+                    {data.projects.map((p) => (
+                      <option key={p.name} value={p.name}>
+                        {p.name} · {p.team} · {p.protected ? 'protected' : 'standard'}
+                      </option>
+                    ))}
+                  </select>
+                </label>
                 <label>
                   Environment name
                   <input
@@ -187,9 +215,11 @@ function Dialog({ modal, open, close, send, disabled, links }) {
                   disabled={lab}
                   onChange={(e) => setReplicas(Number(e.target.value))}
                 >
-                  {[1, 2, 3].map((n) => (
-                    <option key={n}>{n}</option>
-                  ))}
+                  {[1, 2, 3]
+                    .filter((n) => n <= (selected?.cap || 1))
+                    .map((n) => (
+                      <option key={n}>{n}</option>
+                    ))}
                 </select>
               </label>
             </div>
@@ -205,6 +235,7 @@ function Dialog({ modal, open, close, send, disabled, links }) {
             <Details
               rows={[
                 ['Environment', row.name],
+                ['Project', row.protected ? 'GitOps' : project],
                 ['Service', appName(version)],
                 ['Status', <Status value={row.status} />],
                 ['Namespace', row.namespace],
@@ -230,27 +261,36 @@ function Dialog({ modal, open, close, send, disabled, links }) {
                   </a>
                 </div>
               </>
+            ) : ['viewer', 'reviewer'].includes(role) ? (
+              <p>Your role can inspect this environment.</p>
             ) : (
               <>
                 <p>
                   Internal endpoint <code>workload.{row.namespace}.svc:80</code>
                 </p>
-                <div className="buttons">
-                  {link && (
-                    <a className="button primary" href={link.url} target="_blank" rel="noreferrer">
-                      Open {lab ? 'lab' : 'API docs'}
-                      <ExternalLink />
-                    </a>
-                  )}
-                  <button
-                    type="button"
-                    className="button"
-                    disabled={sending || disabled || !row.verified}
-                    onClick={access}
-                  >
-                    {link ? 'Stop local access' : 'Connect locally · 10 min'}
-                  </button>
-                </div>
+                {owner && (
+                  <div className="buttons">
+                    {link && (
+                      <a
+                        className="button primary"
+                        href={link.url}
+                        target="_blank"
+                        rel="noreferrer"
+                      >
+                        Open {lab ? 'lab' : 'API docs'}
+                        <ExternalLink />
+                      </a>
+                    )}
+                    <button
+                      type="button"
+                      className="button"
+                      disabled={sending || disabled || !row.verified}
+                      onClick={access}
+                    >
+                      {link ? 'Stop local access' : 'Connect locally · 10 min'}
+                    </button>
+                  </div>
+                )}
                 <div className="buttons">
                   <button
                     type="button"
@@ -323,6 +363,9 @@ function Dialog({ modal, open, close, send, disabled, links }) {
             <Details
               rows={[
                 ['Action', entry.action],
+                ['Project', entry.project || 'core'],
+                ['Requested by', entry.actor || 'Local operator'],
+                ['Reviewed by', entry.reviewer],
                 ['Environment', entry.name || 'Isolated drill'],
                 ['Status', <Status value={entry.status} />],
                 ['Started', time(entry.timestamp)],
@@ -365,6 +408,12 @@ function Dialog({ modal, open, close, send, disabled, links }) {
             {error}
           </p>
         )}
+        {review && (
+          <p className="explain">
+            <ShieldCheck />
+            This change goes to independent review. No resources change until approval.
+          </p>
+        )}
         {labels[kind] && (
           <div className="buttons">
             <button type="button" className="button" onClick={close}>
@@ -380,7 +429,7 @@ function Dialog({ modal, open, close, send, disabled, links }) {
                   row.spec.replicas === replicas)
               }
             >
-              {labels[kind]}
+              {review ? 'Request review' : labels[kind]}
             </button>
           </div>
         )}
@@ -389,7 +438,8 @@ function Dialog({ modal, open, close, send, disabled, links }) {
   )
 }
 
-function App() {
+function App({ exit }) {
+  const [tab, setTab] = useState('Reviews')
   const [data, setData] = useState(null)
   const [page, setPage] = useState('Overview')
   const [modal, open] = useState(null)
@@ -397,9 +447,7 @@ function App() {
   const [job, setJob] = useState(null)
   async function refresh() {
     try {
-      const response = await fetch('/api/platform')
-      if (!response.ok) throw new Error()
-      setData(await response.json())
+      setData(await api('platform'))
       setIssue('')
     } catch {
       setIssue('Portal disconnected. Retrying the local connection…')
@@ -411,18 +459,11 @@ function App() {
     return () => clearInterval(id)
   }, [])
   async function send(body) {
-    const response = await fetch('/api/actions', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'X-CloudPilot': data.token },
-      body: JSON.stringify(body),
-    })
-    const result = await response.json()
-    if (!response.ok)
-      throw new Error(
-        typeof result.detail === 'string'
-          ? result.detail
-          : 'Check the environment name and configuration.',
-      )
+    const result = await api('actions', body)
+    if (result.pending) {
+      setPage('Security')
+      setTab('Reviews')
+    }
     setJob(result.id)
     await refresh()
   }
@@ -430,6 +471,9 @@ function App() {
   const connected = data?.connected && !issue
   const disabled = !connected || data?.busy
   const overview = page === 'Overview'
+  const role = data?.identity?.role
+  const owner = role === 'owner'
+  const canDeploy = (owner || role === 'developer') && data.projects.length > 0
   const go = (p) => {
     setPage(p)
     window.scrollTo(0, 0)
@@ -446,16 +490,18 @@ function App() {
             CloudPilot
           </button>
           <nav>
-            {Object.entries(tabs).map(([label, Icon]) => (
-              <button
-                key={label}
-                onClick={() => go(label)}
-                aria-current={page === label ? 'page' : undefined}
-              >
-                <Icon />
-                {label}
-              </button>
-            ))}
+            {Object.entries(tabs)
+              .filter(([label]) => owner || label !== 'Reliability')
+              .map(([label, Icon]) => (
+                <button
+                  key={label}
+                  onClick={() => go(label)}
+                  aria-current={page === label ? 'page' : undefined}
+                >
+                  <Icon />
+                  {label}
+                </button>
+              ))}
           </nav>
           <span className={'cluster ' + (connected ? '' : 'disconnected')}>
             <i />
@@ -471,6 +517,9 @@ function App() {
           >
             <Github />
           </a>
+          <button aria-label="Sign out" title="Sign out" onClick={exit}>
+            <LogOut />
+          </button>
         </div>
       </header>
       <main className="wrap">
@@ -480,18 +529,34 @@ function App() {
             <h1>{overview ? 'Platform overview' : page}</h1>
           </div>
           <div className="actions">
-            <button disabled={disabled} className="button" onClick={() => open({ kind: 'drill' })}>
-              <FlaskConical />
-              Run drill
-            </button>
-            <button
-              disabled={disabled}
-              className="button primary"
-              onClick={() => open({ kind: 'deploy' })}
-            >
-              <Plus />
-              Deploy service
-            </button>
+            {owner && page !== 'Security' && (
+              <button
+                disabled={disabled}
+                className="button"
+                onClick={() => open({ kind: 'drill' })}
+              >
+                <FlaskConical />
+                Run drill
+              </button>
+            )}
+            {canDeploy && page !== 'Security' && (
+              <button
+                disabled={disabled}
+                className="button primary"
+                onClick={() => open({ kind: 'deploy' })}
+              >
+                <Plus />
+                Deploy service
+              </button>
+            )}
+            {data && (
+              <span className="userBadge">
+                <span>{data.identity.name}</span>
+                <small>
+                  {role} · {data.identity.team}
+                </small>
+              </span>
+            )}
           </div>
         </div>
         {(issue || data?.warnings?.length > 0) && (
@@ -549,7 +614,8 @@ function App() {
                 go={overview ? () => go('Activity') : null}
               />
             )}
-            {page === 'Reliability' && <Reliability data={data} open={open} />}
+            {page === 'Security' && <Security {...{ data, refresh, tab, setTab }} run={setJob} />}
+            {owner && page === 'Reliability' && <Reliability data={data} open={open} />}
           </div>
         )}
         <footer>
@@ -568,6 +634,7 @@ function App() {
         <Dialog
           key={modal.kind}
           links={data.links}
+          data={data}
           {...{ modal, open, send, disabled }}
           close={() => open(null)}
         />
@@ -576,4 +643,21 @@ function App() {
   )
 }
 
-createRoot(document.getElementById('root')).render(<App />)
+function Shell() {
+  const [signed, setSigned] = useState(!!sessionStorage.getItem('cp-session'))
+  useEffect(() => {
+    const clear = () => setSigned(false)
+    window.addEventListener('cp-signout', clear)
+    return () => window.removeEventListener('cp-signout', clear)
+  }, [])
+  async function exit() {
+    try {
+      await api('logout', {})
+    } finally {
+      sessionStorage.removeItem('cp-session')
+      setSigned(false)
+    }
+  }
+  return signed ? <App exit={exit} /> : <SignIn onLogin={() => setSigned(true)} />
+}
+createRoot(document.getElementById('root')).render(<Shell />)

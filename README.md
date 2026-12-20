@@ -4,6 +4,10 @@
 
 CloudPilot demonstrates a canary release from a Git commit to four Kubernetes replicas. Argo Rollouts evaluates the candidate against Prometheus measurements from real requests to a FastAPI checkout service. The cluster runs on Docker Desktop with Kind and needs no AWS account.
 
+## Platform security
+
+[Milestone 9](docs/security.md) adds team-scoped roles, approval queues, replica limits, an encrypted local vault and an audit log. The portal requires sign-in. After installing the locked dependencies, run `.\.venv\Scripts\python.exe -m portal.owner` from a private PowerShell terminal in the project root to set your owner passphrase. Open [CloudPilot](http://127.0.0.1:8788/) and sign in as `owner`. Only the local operator can initialize this account.
+
 ## Internal developer platform
 
 [Milestone 8](docs/platform.md) brings live checkout health, environment management, simulated OpenCost allocation, rollback, activity and incident reports into one React and FastAPI console. With the Kind lab running, use `./scripts/start-platform.ps1 -PrepareImages` to prepare the catalog and [open the portal](http://127.0.0.1:8788/). The portal manages its own local sandboxes and keeps the GitOps checkout read-only.
@@ -104,4 +108,5 @@ Open [the containerized lab](http://127.0.0.1:8766). The container runs as user 
 | 6. DevSecOps and monitoring | Trivy, CycloneDX, deployment policies, Grafana and Alertmanager | Reject unsafe manifests, query live checkout metrics and verify firing and resolved notifications |
 | 7. SRE and chaos | Error budgets, multi-window alerts, k6 and automated pod replacement | Measure correct quotes, p95 and recovery under load, then verify cleanup |
 | 8. Internal developer platform | Self-service catalog, sandbox lifecycle, temporary service access and SRE reports | Deploy, resize, roll back and connect to a sandbox, then verify recovery from the dashboard |
+| 9. Platform security | Team roles, protected projects, authorization policies, encrypted secrets and auditing | Block unauthorized actions and require independent review before deploying to a protected project |
 

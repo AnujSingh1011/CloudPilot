@@ -23,6 +23,7 @@ class Action(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
     action: Literal["deploy", "update", "rollback", "delete", "drill", "connect", "disconnect"]
     name: str = ""
+    project: str = "core"
     spec: Spec | None = None
     revision: str = ""
 
@@ -32,6 +33,7 @@ class Platform:
         self.path = path
         self.access = Access()
         self.lock = threading.RLock()
+        self.audit = None
         self.wake = threading.Event()
         self.stop = threading.Event()
         self.data = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {
@@ -50,6 +52,7 @@ class Platform:
 
     def save(self, record):
         with self.lock:
+            record.setdefault("project", self.active["project"] if self.active else "core")
             record["revision"] = secrets.token_hex(8)
             self.data["records"][record["name"]] = deepcopy(record)
             self.persist()
@@ -71,7 +74,7 @@ class Platform:
             return {**self.view, "activity": deepcopy(self.data["activity"]),
                     "busy": bool(self.active), "links": self.access.links()}
 
-    def submit(self, cmd):
+    def submit(self, cmd, *, actor="owner", reviewer=None, preview=False):
         with self.lock:
             if self.active:
                 raise ValueError("An operation is already running.")
@@ -89,7 +92,8 @@ class Platform:
                 if cmd.action == "deploy":
                     if record or len(records) >= 4:
                         raise ValueError("Name already used or four-environment limit reached.")
-                elif not record or record["revision"] != cmd.revision:
+                elif (not record or record.get("project", "core") != cmd.project
+                      or record["revision"] != cmd.revision):
                     raise ValueError("Environment missing or changed. Refresh the details.")
                 if cmd.action in ("deploy", "update"):
                     if not target:
@@ -101,7 +105,10 @@ class Platform:
                     if not record.get("previous"):
                         raise ValueError("No previous verified configuration.")
                     target = Spec(**record["previous"])
+            if preview:
+                return target
             entry = {"id": secrets.token_hex(8), "action": cmd.action, "name": cmd.name,
+                     "actor": actor, "reviewer": reviewer, "project": cmd.project,
                      "timestamp": time.time(), "status": "Running",
                      "target": target.model_dump() if target else None}
             self.data["activity"] = [entry, *self.data["activity"][:99]]
@@ -148,5 +155,7 @@ class Platform:
             with self.lock:
                 entry.update(status=status, detail=detail, finished=time.time())
                 self.active = None
+                if self.audit:
+                    self.audit(entry["actor"], action + ".finished", entry["project"], name, status)
                 self.persist()
                 self.wake.set()

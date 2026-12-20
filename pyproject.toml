@@ -10,7 +10,14 @@ dependencies = [
 ]
 
 [dependency-groups]
-dev = ["httpx>=0.28,<1", "pytest>=8,<10", "pyyaml>=6,<7"]
+dev = [
+    "argon2-cffi>=25.1.0",
+    "cryptography>=46",
+    "httpx>=0.28,<1",
+    "pytest>=8,<10",
+    "pywin32>=311 ; sys_platform == 'win32'",
+    "pyyaml>=6,<7",
+]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

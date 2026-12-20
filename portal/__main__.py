@@ -1,24 +1,23 @@
 """Run with python -m portal from the repository root."""
 
-import secrets
 import threading
 from contextlib import asynccontextmanager
 
 import uvicorn
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from previews.__main__ import ROOT
 
-from .state import Action, Platform
+from .gateway import install
+from .state import Platform
 
 HOST = "127.0.0.1:8788"
 DIST = ROOT / "web/dist-platform"
 
 
 def create_app(platform):
-    token = secrets.token_urlsafe(32)
 
     @asynccontextmanager
     async def lifespan(app):
@@ -40,7 +39,7 @@ def create_app(platform):
             return JSONResponse({"detail": "Open the local platform URL directly."}, 403)
         if request.method != "GET" and (
             headers.get("origin") != "http://" + HOST or
-            not secrets.compare_digest(headers.get("x-cloudpilot", "").encode(), token.encode())
+            headers.get("x-cloudpilot") != "portal"
         ):
             return JSONResponse({"detail": "Reload the portal and try again."}, 403)
         response = await call_next(request)
@@ -51,17 +50,7 @@ def create_app(platform):
                                        "frame-ancestors 'none'; base-uri 'none'; form-action 'self'"})
         return response
 
-    @app.get("/api/platform")
-    def state():
-        return {**platform.state(), "token": token}
-
-    @app.post("/api/actions", status_code=202)
-    def action(cmd: Action):
-        try:
-            return {"id": platform.submit(cmd)}
-        except ValueError as exc:
-            raise HTTPException(409, str(exc)) from exc
-
+    install(app, platform)
     if DIST.is_dir():
         app.mount("/", StaticFiles(directory=DIST, html=True))
     return app

@@ -21,8 +21,10 @@ jobs:
         run: |
           python -m pip install uv==0.12.5
           uv sync --locked
-          uv run --frozen pytest -q
+          uv run --frozen pytest -q --ignore=tests/test_security.py --ignore=tests/test_portal.py
           uv run --frozen bash tests/publish-local.sh
+      - name: Enforce portal authorization, approval and vault policies
+        run: uv run --frozen pytest -q tests/test_security.py tests/test_portal.py
       - name: Check restricted monitoring bundle and exercise incident rules
         run: uv run --frozen bash tests/monitoring-ci.sh
       - name: Build the local developer portal
@@ -65,6 +67,8 @@ jobs:
             exit 1
           fi
           /tmp/trivy fs --scanners vuln --ignore-unfixed --severity HIGH,CRITICAL --exit-code 1 --no-progress "$RUNNER_TEMP/source"
+          # The host portal uses the locked Python development group.
+          /tmp/trivy fs --scanners vuln --include-dev-deps --skip-dirs web --ignore-unfixed --severity HIGH,CRITICAL --exit-code 1 --no-progress "$RUNNER_TEMP/source"
       - name: Scan the tested checkout image and generate its CycloneDX inventory
         run: |
           docker save -o checkout.tar cloudpilot-checkout:tested

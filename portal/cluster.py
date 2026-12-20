@@ -1,4 +1,4 @@
-"""Constrained Kubernetes operations for the single-user CloudPilot portal."""
+"""Constrained Kubernetes operations for the local CloudPilot portal."""
 
 import json
 import re
