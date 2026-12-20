@@ -12,6 +12,10 @@ CloudPilot demonstrates a canary release from a Git commit to four Kubernetes re
 
 Start with the [Kubernetes lab](docs/kubernetes.md) and [GitOps runbook](docs/gitops.md) for setup, registry access, rollback drills and cleanup. With the local port forwards running, open the [traffic console](http://127.0.0.1:8780) to request a quote or [Prometheus](http://127.0.0.1:9095) to explore metrics.
 
+## Pull request previews and cost allocation
+
+[Milestone 5](docs/previews.md) builds a checkout preview from a reviewed PR commit inside the local Kind cluster. It includes a per-PR namespace, resource quotas, a time limit, a cleanup watcher and an OpenCost report with simulated prices. GitHub Actions also runs a disposable preview for each PR. No AWS account is needed.
+
 ## AWS infrastructure
 
 [Terraform configuration](infra/aws) defines a two-zone VPC, private EKS workers, IAM access and an ECR repository. [AWS infrastructure checks](.github/workflows/terraform.yml) run with a mock provider and no AWS credentials. See the [AWS runbook](docs/aws.md) for the cost model, state storage, access, validation and teardown. The existing Kind deployment continues to use GHCR until you deliberately migrate a workload.
@@ -83,6 +87,6 @@ Open [the containerized lab](http://127.0.0.1:8766). The container runs as user 
 | 1. Release lab | React, FastAPI, simulation, tests | A healthy candidate is promoted and a faulty one rolls back |
 | 2. Real workloads | Deployed checkout on Kind with Argo Rollouts, Prometheus and a load generator | Measure real HTTP failures, capture a failed analysis, verify stable traffic recovery and pod replacement |
 | 3. GitOps | GitHub Actions, GHCR, digest-pinned manifests and Argo CD | Match a source commit to its registry digest, deployment commit and rollout result |
-| 4. AWS | Terraform for VPC, EKS, IAM and ECR with offline tests and a cost review | Recreate and remove a test environment and verify no billable resources remain |
-| 5. Cost and previews | Per-PR namespaces, quotas, expiry and OpenCost allocation | Show a preview's estimated cost and verify cleanup when its PR closes |
+| 4. AWS | Terraform for VPC, EKS, IAM and ECR with offline tests and a cost review | Validate the stack with Terraform's mock AWS provider |
+| 5. Cost and previews | Local Kind PR namespaces, quotas, expiry and OpenCost allocation | Verify a quote, inspect cost and confirm namespace removal |
 
