@@ -8,13 +8,15 @@ import yaml
 
 BASE = Path(__file__).resolve().parents[1] / "deploy" / "live"
 DIGEST = r"@sha256:[a-f0-9]{64}"
-REMOTE = r"ghcr\.io/[a-z0-9_.-]+/[a-z0-9_.-]+-checkout"
+ECR = r"[0-9]{12}\.dkr\.ecr\.[a-z]{2}-[a-z]+-\d+\.amazonaws\.com/cloudpilot-[a-z][a-z0-9-]{0,15}/checkout"
+GHCR = r"ghcr\.io/[a-z0-9_.-]+/[a-z0-9_.-]+-checkout"
 LOCAL = r"docker\.io/library/cloudpilot-checkout"
 
 
 def render(image, source, directory):
     local = re.fullmatch(LOCAL + DIGEST, image)
-    if not local and not re.fullmatch(REMOTE + DIGEST, image):
+    ghcr = re.fullmatch(GHCR + DIGEST, image)
+    if not local and not ghcr and not re.fullmatch(ECR + DIGEST, image):
         raise ValueError("Expected a CloudPilot image pinned by digest")
     if not re.fullmatch(r"[0-9a-f]{40}", source):
         raise ValueError("Expected a full source commit")
@@ -26,7 +28,8 @@ def render(image, source, directory):
         container, = pod["containers"]
         container["image"] = image
         container["imagePullPolicy"] = "Never" if local else "IfNotPresent"
-        if not local:
+        # EKS nodes use their IAM role to pull from private ECR.
+        if ghcr:
             pod["imagePullSecrets"] = [{"name": "ghcr-cloudpilot"}]
         obj["metadata"]["annotations"] = {"cloudpilot.dev/source": source}
         if kind == "Deployment":

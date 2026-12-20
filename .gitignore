@@ -11,3 +11,12 @@ web/dist/
 *.tfstate*
 .terraform/
 *.tfvars
+*.tfvars.json
+*.tfplan
+*.tfplan.json
+*.tfbackend
+.terraformrc
+terraform.rc
+crash.log
+crash.*.log
+infra/aws/backend.tf
