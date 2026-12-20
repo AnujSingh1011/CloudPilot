@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "scripts": { "build": "vite build" },
+  "scripts": { "build": "vite build", "build:platform": "vite build platform --outDir ../dist-platform --emptyOutDir" },
   "dependencies": {
     "@fontsource-variable/inter": "^5.2.0",
     "lucide-react": "^0.548.0",

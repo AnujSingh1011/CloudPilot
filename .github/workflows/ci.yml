@@ -25,6 +25,10 @@ jobs:
           uv run --frozen bash tests/publish-local.sh
       - name: Check restricted monitoring bundle and exercise incident rules
         run: uv run --frozen bash tests/monitoring-ci.sh
+      - name: Build the local developer portal
+        run: |
+          npm --prefix web ci --no-audit --no-fund
+          npm --prefix web run build:platform
       - name: Build dashboard and API image
         run: docker build -t cloudpilot:local .
       - name: Verify the running container
