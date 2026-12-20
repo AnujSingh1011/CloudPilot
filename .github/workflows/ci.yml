@@ -29,7 +29,8 @@ jobs:
         run: |
           docker run --name lab --read-only -d -p 127.0.0.1:8765:8765 cloudpilot:local
           trap 'docker logs lab; docker rm -f lab' EXIT
-          curl -fsS --retry 8 --retry-connrefused --retry-delay 1 http://127.0.0.1:8765/healthz
+          # Docker can accept and reset the socket before Uvicorn is listening.
+          curl -fsS --max-time 3 --retry 15 --retry-all-errors --retry-delay 1 --retry-max-time 30 http://127.0.0.1:8765/healthz
           curl -fsS http://127.0.0.1:8765/ | grep CloudPilot
           python tests/smoke.py
       - name: Build and test checkout in a read-only container
@@ -40,7 +41,7 @@ jobs:
             --build-arg RELEASE="$GITHUB_SHA" -t cloudpilot-checkout:tested .
           docker run --name checkout --read-only -d -p 127.0.0.1:8080:8080 cloudpilot-checkout:tested
           trap 'docker logs checkout; docker rm -f checkout' EXIT
-          curl -fsS --retry 8 --retry-connrefused --retry-delay 1 http://127.0.0.1:8080/healthz
+          curl -fsS --max-time 3 --retry 15 --retry-all-errors --retry-delay 1 --retry-max-time 30 http://127.0.0.1:8080/healthz
           curl -fsS --json '{"sku":"notebook","quantity":2}' http://127.0.0.1:8080/checkout |
             python -c 'import json, os, sys; q=json.load(sys.stdin); assert q["version"]==os.environ["GITHUB_SHA"] and q["total_paise"]==25000'
       - name: Scan the tested checkout image with Trivy
