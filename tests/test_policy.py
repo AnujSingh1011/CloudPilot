@@ -36,7 +36,7 @@ def test_monitoring_contract():
     validate(stack, monitoring=True)
     board = json.loads((BASE / "checkout.json").read_text(encoding="utf-8"))
     datasource = yaml.safe_load((BASE / "datasources.yaml").read_text())["datasources"][0]
-    assert len({p["id"] for p in board["panels"]}) == 8
+    assert len({p["id"] for p in board["panels"]}) == 12
     assert all(p["datasource"]["uid"] == datasource["uid"] for p in board["panels"])
     assert datasource["url"] == "http://127.0.0.1:9090"
 

@@ -70,13 +70,18 @@ def drill():
 
 
 board = get("3000/api/dashboards/uid/cloudpilot-checkout")["dashboard"]
-if len(board["panels"]) != 8:
-    raise RuntimeError("Expected eight provisioned panels")
+if len(board["panels"]) != 12:
+    raise RuntimeError("Expected twelve provisioned panels")
 for panel in board["panels"]:
     for target in panel["targets"]:
         query(target["expr"])
 print("All dashboard queries accepted through Grafana")
 wait_for("Checkout healthy", healthy)
+for name in ("requests_30m", "error_ratio_30m", "budget_remaining", "burn_rate_5m"):
+    values = query("checkout:" + name)
+    if not values:
+        raise RuntimeError("Missing SLO data for " + name)
+    print(name, float(values[0]["value"][1]))
 if sys.argv[1] == "Drill":
     drill()
     wait_for("Checkout healthy after recovery", healthy)

@@ -12,6 +12,10 @@ CloudPilot demonstrates a canary release from a Git commit to four Kubernetes re
 
 Start with the [Kubernetes lab](docs/kubernetes.md) and [GitOps runbook](docs/gitops.md) for setup, registry access, rollback drills and cleanup. With the local port forwards running, open the [traffic console](http://127.0.0.1:8780) to request a quote or [Prometheus](http://127.0.0.1:9095) to explore metrics.
 
+## SRE and chaos engineering
+
+[Milestone 7](docs/reliability.md) tracks a 99.5% quote success objective, remaining error budget and burn rate in Grafana. Run `./scripts/reliability.ps1` to measure Kubernetes recovery under k6 traffic in an isolated local namespace. Each pull request also produces a recovery report.
+
 ## DevSecOps and monitoring
 
 [Milestone 6](docs/monitoring.md) adds source and dependency scanning, a checkout SBOM, deployment policies, and a local Prometheus, Grafana and Alertmanager stack. Use the [incident drill](docs/monitoring.md#get-a-live-view) to verify alert delivery and recovery without interrupting checkout.
@@ -94,4 +98,5 @@ Open [the containerized lab](http://127.0.0.1:8766). The container runs as user 
 | 4. AWS | Terraform for VPC, EKS, IAM and ECR with offline tests and a cost review | Validate the stack with Terraform's mock AWS provider |
 | 5. Cost and previews | Local Kind PR namespaces, quotas, expiry and OpenCost allocation | Verify a quote, inspect cost and confirm namespace removal |
 | 6. DevSecOps and monitoring | Trivy, CycloneDX, deployment policies, Grafana and Alertmanager | Reject unsafe manifests, query live checkout metrics and verify firing and resolved notifications |
+| 7. SRE and chaos | Error budgets, multi-window alerts, k6 and automated pod replacement | Measure correct quotes, p95 and recovery under load, then verify cleanup |
 

@@ -271,6 +271,254 @@
       }
     },
     {
+      "id": 9,
+      "title": "Quote success · 30m",
+      "description": "Target 99.5% of valid quotes. Counts observed traffic since startup until the window fills.",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "cloudpilot"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "1 - checkout:error_ratio_30m",
+          "legendFormat": "Quote success · 30m",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "gridPos": {
+        "w": 6,
+        "h": 5,
+        "x": 0,
+        "y": 5
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "decimals": 2,
+          "color": {
+            "mode": "thresholds"
+          },
+          "noValue": "No data",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "value": null,
+                "color": "red"
+              },
+              {
+                "value": 0.995,
+                "color": "green"
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "background",
+        "graphMode": "none",
+        "textMode": "value",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      }
+    },
+    {
+      "id": 10,
+      "title": "Budget left · 30m",
+      "description": "Negative values show overspend. No data means no measured requests.",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "cloudpilot"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "checkout:budget_remaining",
+          "legendFormat": "Budget left · 30m",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "gridPos": {
+        "w": 6,
+        "h": 5,
+        "x": 6,
+        "y": 5
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "decimals": 2,
+          "color": {
+            "mode": "thresholds"
+          },
+          "noValue": "No data",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "value": null,
+                "color": "red"
+              },
+              {
+                "value": 0.000001,
+                "color": "orange"
+              },
+              {
+                "value": 0.5,
+                "color": "green"
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "background",
+        "graphMode": "none",
+        "textMode": "value",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      }
+    },
+    {
+      "id": 11,
+      "title": "Burn rate · 5m",
+      "description": "One times burns the budget at the sustainable rate.",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "cloudpilot"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "checkout:burn_rate_5m",
+          "legendFormat": "Burn rate · 5m",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "gridPos": {
+        "w": 6,
+        "h": 5,
+        "x": 12,
+        "y": 5
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "suffix:×",
+          "decimals": 2,
+          "color": {
+            "mode": "thresholds"
+          },
+          "noValue": "No data",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "value": null,
+                "color": "green"
+              },
+              {
+                "value": 1,
+                "color": "orange"
+              },
+              {
+                "value": 4,
+                "color": "red"
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "background",
+        "graphMode": "none",
+        "textMode": "value",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      }
+    },
+    {
+      "id": 12,
+      "title": "Observed quotes · 30m",
+      "description": "Estimated counter increase. The exhaustion alert requires at least 1,000 quotes.",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "cloudpilot"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "checkout:requests_30m",
+          "legendFormat": "Observed quotes · 30m",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "gridPos": {
+        "w": 6,
+        "h": 5,
+        "x": 18,
+        "y": 5
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "color": {
+            "mode": "thresholds"
+          },
+          "noValue": "No data",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "value": null,
+                "color": "blue"
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "background",
+        "graphMode": "none",
+        "textMode": "value",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      }
+    },
+    {
       "id": 5,
       "title": "Traffic by revision",
       "type": "timeseries",
@@ -291,7 +539,7 @@
         "w": 12,
         "h": 8,
         "x": 0,
-        "y": 5
+        "y": 10
       },
       "fieldConfig": {
         "defaults": {
@@ -345,7 +593,7 @@
         "w": 12,
         "h": 8,
         "x": 12,
-        "y": 5
+        "y": 10
       },
       "fieldConfig": {
         "defaults": {
@@ -400,7 +648,7 @@
         "w": 12,
         "h": 8,
         "x": 0,
-        "y": 13
+        "y": 18
       },
       "fieldConfig": {
         "defaults": {
@@ -455,7 +703,7 @@
         "w": 12,
         "h": 8,
         "x": 12,
-        "y": 13
+        "y": 18
       },
       "fieldConfig": {
         "defaults": {

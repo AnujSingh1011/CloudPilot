@@ -1,6 +1,64 @@
 rule_files: [rules.yml]
 evaluation_interval: 5s
 tests:
+  - name: A sustained 3 percent failure rate burns six budgets
+    interval: 5s
+    input_series:
+      - series: 'checkout_requests_total{job="checkout",code="200"}'
+        values: '0+97x75'
+      - series: 'checkout_requests_total{job="checkout",code="503"}'
+        values: '0+3x75'
+    promql_expr_test:
+      - expr: checkout:budget_remaining
+        eval_time: 5m
+        exp_samples:
+          - labels: 'checkout:budget_remaining{}'
+            value: -5
+      - expr: checkout:burn_rate_5m
+        eval_time: 5m
+        exp_samples:
+          - labels: 'checkout:burn_rate_5m{}'
+            value: 6
+    alert_rule_test:
+      - eval_time: 20s
+        alertname: CheckoutBudgetBurn
+        exp_alerts: []
+      - eval_time: 5m
+        alertname: CheckoutBudgetBurn
+        exp_alerts:
+          - exp_labels: {severity: warning}
+            exp_annotations: {summary: Checkout is consuming its error budget above four times the sustainable rate}
+      - eval_time: 5m
+        alertname: CheckoutBudgetExhausted
+        exp_alerts:
+          - exp_labels: {severity: critical}
+            exp_annotations: {summary: Checkout has consumed the rolling 30-minute error budget}
+  - name: Remaining budget weights traffic across replicas and handles counter resets
+    interval: 5s
+    input_series:
+      - series: 'checkout_requests_total{job="checkout",instance="one",code="200"}'
+        values: '0 399 798 399 798'
+      - series: 'checkout_requests_total{job="checkout",instance="two",code="503"}'
+        values: '0 1 2 1 2'
+    promql_expr_test:
+      - expr: checkout:budget_remaining
+        eval_time: 20s
+        exp_samples:
+          - labels: 'checkout:budget_remaining{}'
+            value: 0.5
+  - name: Idle checkout has no measured budget
+    interval: 5s
+    input_series:
+      - series: 'checkout_requests_total{job="checkout",code="503"}'
+        values: '0+0x30'
+    promql_expr_test:
+      - expr: checkout:budget_remaining
+        eval_time: 2m
+        exp_samples: []
+    alert_rule_test:
+      - eval_time: 2m
+        alertname: CheckoutBudgetExhausted
+        exp_alerts: []
   - name: Missing DNS results are an outage, with a grace period
     interval: 5s
     input_series: []
