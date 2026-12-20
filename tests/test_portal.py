@@ -69,8 +69,12 @@ async def test_api_origin_token_and_input_validation(tmp_path):
     async with AsyncClient(transport=transport, base_url=ORIGIN) as client:
         url = "/api/actions"
         command = {"action": "delete", "name": "cloudpilot"}
-        token = (await client.get("/api/platform")).json()["token"]
-        headers = {"Origin": ORIGIN, "X-CloudPilot": token}
+        assert (await client.get("/api/platform")).status_code == 401
+        transport.app.state.security.owner("test-only passphrase for API")
+        headers = {"Origin": ORIGIN, "X-CloudPilot": "portal"}
+        login = await client.post("/api/login", headers=headers, json={
+            "name": "owner", "password": "test-only passphrase for API"})
+        headers["Authorization"] = "Bearer " + login.json()["token"]
         assert (await client.get("/api/platform", headers={"host": "wrong.test"})).status_code == 403
         assert (await client.get("/api/platform", headers={"Sec-Fetch-Site": "cross-site"})).status_code == 403
         assert (await client.post(url, json=command)).status_code == 403

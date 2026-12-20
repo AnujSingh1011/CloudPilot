@@ -1,0 +1,326 @@
+.auth {
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  padding: 34px 18px;
+  position: relative;
+  isolation: isolate;
+  background: radial-gradient(ellipse at 48% 32%, #11373266, transparent 58%), #0b0f15;
+}
+.auth:before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background-image: radial-gradient(#739caa35 0.7px, transparent 0.9px);
+  background-size: 22px 22px;
+  mask-image: linear-gradient(black, transparent 97%);
+}
+.gate {
+  width: min(432px, 100%);
+  min-width: 0;
+}
+.authBrand,
+.authFoot,
+.waiting,
+.cmd,
+.userBadge,
+.secnav,
+.checkline {
+  display: flex;
+  align-items: center;
+}
+.authBrand {
+  font-size: 24px;
+  font-weight: 710;
+  letter-spacing: -1px;
+  gap: 7px;
+  justify-content: center;
+  margin-bottom: 28px;
+}
+.gate .panel {
+  padding: 32px;
+  background: linear-gradient(160deg, #161e28, #11171f 78%);
+  box-shadow: 0 30px 80px #0004;
+  border: 1px solid #2d3944;
+  border-radius: 19px;
+}
+.gateHead .tile {
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+  margin-bottom: 19px;
+}
+.gateHead .tile svg {
+  width: 22px;
+  height: 22px;
+}
+.gateHead h1 {
+  font-size: 25px;
+  letter-spacing: -0.8px;
+  margin-bottom: 9px;
+}
+.gateHead p,
+.setup ol {
+  font-size: 13px;
+  line-height: 1.6;
+  color: #aebacb;
+}
+.gate form {
+  padding: 0;
+  margin: 24px 0 0;
+}
+.gate input {
+  height: 44px;
+  letter-spacing: 0;
+  font-size: 14px;
+}
+.gate .primary {
+  width: 100%;
+  margin-top: 23px;
+  height: 44px;
+  font-size: 14px;
+}
+.gate .link {
+  width: 100%;
+  margin-top: 22px;
+  color: var(--mint);
+  font-size: 13px;
+}
+.gate .error {
+  margin-top: 17px;
+  line-height: 1.5;
+}
+.authFoot {
+  font-size: 12px;
+  color: var(--muted);
+  justify-content: center;
+  margin-top: 22px;
+  gap: 8px;
+}
+.cmd {
+  margin-top: 20px;
+  gap: 10px;
+  padding: 14px;
+  background: #0b1016;
+  border: 1px solid var(--line);
+  color: #8cf0da;
+  justify-content: space-between;
+  border-radius: 10px;
+  font-size: 12px;
+}
+.cmd code {
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+.setup ol {
+  padding-left: 22px;
+  margin: 20px 0 26px;
+}
+.setup li {
+  padding-left: 5px;
+  margin-bottom: 9px;
+}
+.setup li::marker {
+  color: var(--mint);
+  font-weight: 600;
+}
+.waiting {
+  border-top: 1px solid var(--line);
+  padding-top: 19px;
+  color: #a6bac8;
+  font-size: 12px;
+  gap: 9px;
+}
+.waiting svg {
+  color: var(--mint);
+  width: 14px;
+}
+.userBadge {
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+  margin-left: 8px;
+  padding-left: 18px;
+  border-left: 1px solid var(--line);
+  max-width: 182px;
+}
+.userBadge span,
+.userBadge small {
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  max-width: 100%;
+}
+.userBadge span {
+  font-size: 14px;
+  font-weight: 600;
+}
+.userBadge small {
+  color: var(--muted);
+  font-size: 11px;
+}
+.secnav {
+  border-bottom: 1px solid var(--line);
+  gap: 26px;
+}
+.secnav button {
+  padding: 0 0 14px;
+  color: var(--muted);
+  border-bottom: 2px solid transparent;
+  font-size: 13px;
+}
+.secnav button[aria-pressed='true'] {
+  color: var(--mint);
+  border-bottom-color: currentColor;
+}
+.security .title p {
+  margin-top: 9px;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
+.security .event {
+  gap: 18px;
+}
+.security .event strong,
+.security .event small {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.security .event .dangerText {
+  margin: 0;
+}
+.security .event .pill {
+  flex-shrink: 0;
+}
+.security .note {
+  line-height: 1.5;
+}
+.checkline {
+  gap: 10px;
+}
+.checkline input {
+  height: 17px;
+  width: 17px;
+  margin: 0;
+  accent-color: var(--mint);
+}
+.private {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  background: #0b1016;
+  border: 1px solid var(--line);
+  padding: 12px;
+  border-radius: 8px;
+  color: var(--mint);
+  user-select: all;
+}
+@media (min-width: 901px) and (max-width: 1140px) {
+  nav button svg.lucide {
+    display: none;
+  }
+  nav,
+  .top {
+    gap: 15px;
+  }
+  .github {
+    display: none;
+  }
+}
+@media (max-width: 760px) {
+  .userBadge {
+    border: 0;
+    padding: 0;
+    margin: 0;
+    max-width: 126px;
+  }
+  .hero {
+    flex-wrap: wrap;
+  }
+  nav {
+    gap: 12px;
+    justify-content: space-between;
+  }
+  nav button svg.lucide {
+    display: none;
+  }
+  .actions {
+    flex-wrap: wrap;
+  }
+}
+@media (max-width: 620px) {
+  .top nav {
+    gap: 10px;
+    overflow-x: auto;
+    justify-content: flex-start;
+  }
+  .top nav button {
+    font-size: 11.5px;
+    flex-shrink: 0;
+  }
+  .hero {
+    position: relative;
+  }
+  .hero .userBadge {
+    position: absolute;
+    right: 0;
+    top: 0;
+    max-width: 97px;
+  }
+  .hero .userBadge small {
+    font-size: 10px;
+  }
+  .hero h1 {
+    font-size: 22px;
+  }
+  .hero .actions:empty {
+    display: none;
+  }
+  .actions {
+    margin-top: 5px;
+  }
+  .secnav {
+    gap: 18px;
+  }
+  .secnav button {
+    font-size: 12px;
+  }
+  .secnav button svg {
+    display: none;
+  }
+  .security .event {
+    gap: 8px;
+  }
+  .security .event .pill {
+    max-width: 100px;
+    overflow-wrap: anywhere;
+  }
+  .security .event .button {
+    height: 34px;
+    padding: 0 9px;
+  }
+  .gate .panel {
+    padding: 24px;
+  }
+  .github {
+    display: none;
+  }
+  .security .title h2 {
+    font-size: 14px;
+  }
+}
+@media (max-width: 370px) {
+  .hero .userBadge {
+    max-width: 75px;
+  }
+  .hero h1 {
+    font-size: 20px;
+  }
+  .gate .panel {
+    padding: 20px;
+  }
+  .secnav {
+    gap: 11px;
+  }
+}
