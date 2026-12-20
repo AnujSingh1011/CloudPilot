@@ -32,3 +32,8 @@ kill "$forward"
 kubectl delete namespace "$ns" --wait --timeout=90s
 test -z "$(kubectl get namespace "$ns" --ignore-not-found -o name)"
 echo "Verified checkout and removed the disposable preview namespace."
+
+# Reuse the isolated runner cluster and the very same scanned checkout build.
+docker tag cloudpilot-checkout:tested cloudpilot-sre:local
+"$kind" load docker-image cloudpilot-sre:local --name "$cluster"
+uv run --frozen python -m reliability

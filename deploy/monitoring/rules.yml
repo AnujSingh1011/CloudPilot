@@ -9,6 +9,33 @@ groups:
         expr: |
           sum(rate(checkout_requests_total{job="checkout",code=~"5.."}[1m]))
           / (checkout:requests_per_second > 0)
+      # 99.5% valid-quote success. Aggregate requests, not pod percentages.
+      - record: checkout:requests_30m
+        expr: sum(increase(checkout_requests_total{job="checkout"}[30m]))
+      - record: checkout:error_ratio_30m
+        expr: |
+          sum(increase(checkout_requests_total{job="checkout",code=~"5.."}[30m]))
+          / (checkout:requests_30m > 0)
+      - record: checkout:budget_remaining
+        expr: 1 - checkout:error_ratio_30m / 0.005
+      - record: checkout:burn_rate_5m
+        expr: |
+          sum(rate(checkout_requests_total{job="checkout",code=~"5.."}[5m]))
+          / (sum(rate(checkout_requests_total{job="checkout"}[5m])) > 0) / 0.005
+      - alert: CheckoutBudgetBurn
+        expr: |
+          checkout:burn_rate_5m > 4 and checkout:error_ratio > 0.02
+          and checkout:requests_per_second >= 1 and checkout:requests_30m >= 300
+        for: 30s
+        labels: {severity: warning}
+        annotations:
+          summary: Checkout is consuming its error budget above four times the sustainable rate
+      - alert: CheckoutBudgetExhausted
+        expr: checkout:budget_remaining <= 0 and checkout:requests_30m >= 1000
+        for: 1m
+        labels: {severity: critical}
+        annotations:
+          summary: Checkout has consumed the rolling 30-minute error budget
       - alert: CheckoutUnavailable
         expr: checkout:targets_up == 0
         for: 30s

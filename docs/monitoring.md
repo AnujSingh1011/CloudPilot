@@ -17,6 +17,8 @@ Open [Checkout health](http://127.0.0.1:3300/d/cloudpilot-checkout). Connect pri
 
 Install applies the Kustomize bundle in [deploy/monitoring](../deploy/monitoring). A change to a generated ConfigMap changes its name and rolls the pod. Check executes every panel query via Grafana and waits for four reporting replicas, positive throughput and at most 5% errors. It also prints current Alertmanager alerts. On a new installation, allow time for at least two scrapes. A missing error ratio means no measured traffic, not a successful request.
 
+The [SRE runbook](reliability.md) describes the four additional SLO panels, budget alerts and a separate pod replacement experiment. The monitoring Drill command tests only the notification path.
+
 ## Follow a signal
 
 1. A dedicated Prometheus discovers checkout pod IPs through the headless service every five seconds. It leaves the short-window Argo Rollouts Prometheus and the OpenCost instance alone.
